@@ -1,0 +1,44 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.4.1"
+  GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /root/debug.keystore
+  GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+  GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+
+jobs:
+  export-apk:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup (templates + editor settings)
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates ~/.config
+          mv /root/.config/godot ~/.config/godot
+          mv /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+
+      - name: Unzip project
+        run: |
+          mkdir -p build
+          (unzip -q TrailRider3D_Godot.zip -d src || python3 -m zipfile -e TrailRider3D_Godot.zip src)
+          ls src
+
+      - name: Export APK
+        run: |
+          cd src/TrailRider3D
+          godot --headless --path . --import || true
+          godot --headless --path . --export-debug "Android" ../../build/TrailRider3D.apk
+          ls -la ../../build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TrailRider3D-apk
+          path: build/TrailRider3D.apk
